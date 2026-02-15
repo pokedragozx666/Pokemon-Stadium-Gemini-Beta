@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>STADIUM COBALT: STATUS & ANIMATION</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=Share+Tech+Mono&display=swap');
+        :root { --neon-blue: #00f3ff; --neon-pink: #ff00ff; --brn: #e67e22; --par: #f1c40f; --psn: #9b59b6; }
+        
+        body { margin: 0; overflow: hidden; background: #87CEEB; font-family: 'Share Tech Mono', monospace; color: white; touch-action: manipulation; }
+        canvas { display: block; }
+
+        /* UI OVERLAYS */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 100; pointer-events: none; }
+        .screen { position: absolute; width: 100%; height: 100%; background: rgba(5, 10, 20, 0.98); display: none; flex-direction: column; align-items: center; justify-content: center; pointer-events: all; padding: 15px; box-sizing: border-box; }
+        .active-screen { display: flex; }
+        .container { width: 100%; max-width: 950px; padding: 20px; border: 3px solid var(--neon-blue); background: #000; max-height: 90vh; overflow-y: auto; border-radius: 15px; box-shadow: 0 0 30px var(--neon-blue); }
+        
+        /* ROSTER */
+        .grid-25 { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin: 15px 0; }
+        .card { background: #111; border: 1px solid #333; padding: 12px; cursor: pointer; text-align: center; border-radius: 8px; transition: 0.3s; font-size: 0.9rem; }
+        .card.selected { background: var(--neon-blue); color: #000; font-weight: 900; border-color: #fff; transform: translateY(-5px); }
+
+        /* HUD */
+        #battle-hud { position: absolute; width: 100%; height: 100%; pointer-events: none; display: none; }
+        .hud-panel { position: absolute; background: rgba(255,255,255,0.95); border: 4px solid #333; padding: 15px; width: 260px; pointer-events: all; color: #222; border-radius: 0 20px; box-shadow: 6px 6px 0px rgba(0,0,0,0.4); }
+        #p1-hud { bottom: 30px; right: 30px; }
+        #p2-hud { top: 30px; left: 30px; }
+        .hp-bar { width: 100%; height: 14px; background: #ccc; margin: 8px 0; border-radius: 7px; overflow: hidden; border: 2px solid #333; }
+        .hp-fill { height: 100%; width: 100%; background: #2ecc71; transition: 0.5s ease; }
+        .status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; color: white; font-size: 0.7rem; font-weight: 900; margin-left: 5px; display: none; }
+
+        /* BUTTONS */
+        #action-bar { position: absolute; bottom: 30px; left: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; pointer-events: all; }
+        .btn-act { width: 140px; padding: 18px; background: #fff; border: 3px solid #333; font-family: 'Orbitron'; font-weight: bold; cursor: pointer; border-radius: 10px; box-shadow: 4px 4px 0px #333; }
+        .btn-act:hover { background: var(--neon-blue); transform: translate(-2px, -2px); }
+        .sub-menu { position: absolute; bottom: 140px; left: 30px; background: #fff; border: 3px solid #333; padding: 15px; display: none; grid-template-columns: 1fr 1fr; gap: 10px; pointer-events: all; border-radius: 12px; width: 300px; }
+        
+        #announcer { position: absolute; top: 20%; width: 100%; text-align: center; font-family: 'Orbitron'; font-size: 2.5rem; text-shadow: 3px 3px 0px #000; pointer-events: none; opacity: 0; transition: 0.3s; }
+        
+        @media (max-width: 600px) {
+            .hud-panel { width: 180px; padding: 10px; }
+            .btn-act { width: 100px; padding: 12px; font-size: 0.7rem; }
+            .sub-menu { width: 220px; }
+        }
+    </style>
+</head>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<body>
+<div id="ui-layer">
+    <div id="screen-select" class="screen active-screen">
+        <div class="container">
+            <h1 style="text-align:center; color:var(--neon-blue); font-family:'Orbitron'">STADIUM COBALT: MEGA</h1>
+            <div class="grid-25" id="roster-grid"></div>
+            <div style="text-align:center;"><button class="btn-act" id="to-config" style="width:250px" disabled onclick="navToConfig()">CUSTOMIZE MOVES</button></div>
+        </div>
+    </div>
+
+    <div id="screen-config" class="screen">
+        <div class="container">
+            <h1 style="text-align:center; font-family:'Orbitron'; color:var(--neon-pink)">MOVE CHANGER</h1>
+            <div id="config-list"></div>
+            <div style="text-align:center; margin-top:20px;"><button class="btn-act" style="width:250px" onclick="beginBattle()">BATTLE START</button></div>
+        </div>
+    </div>
+
+    <div id="battle-hud">
+        <div id="announcer">READY?</div>
+        <div id="p2-hud" class="hud-panel">
+            <div style="display:flex; justify-content:space-between">
+                <span id="p2-name">AI</span><span id="p2-status" class="status-tag"></span>
+            </div>
+            <div class="hp-bar"><div id="p2-hp-fill" class="hp-fill"></div></div>
+            <div id="p2-hp-text" style="font-size:0.8rem; text-align:right">0/0</div>
+        </div>
+        <div id="p1-hud" class="hud-panel">
+            <div style="display:flex; justify-content:space-between">
+                <span id="p1-name">PLAYER</span><span id="p1-status" class="status-tag"></span>
+            </div>
+            <div class="hp-bar"><div id="p1-hp-fill" class="hp-fill"></div></div>
+            <div id="p1-hp-text" style="font-size:0.8rem; text-align:right">0/0</div>
+        </div>
+        <div id="action-bar">
+            <button class="btn-act" onclick="toggleMenu('move-menu')">FIGHT</button>
+            <button class="btn-act" onclick="toggleMenu('item-menu')">ITEMS</button>
+        </div>
+        <div id="move-menu" class="sub-menu"></div>
+        <div id="item-menu" class="sub-menu">
+            <button class="btn-act" style="width:100%" onclick="useItem('FULL_HEAL')">FULL RESTORE</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const TYPE_COLORS = { 0:0xAAAAAA, 1:0xFF4422, 2:0x3399FF, 3:0x77CC55, 4:0xFFCC33, 5:0xFF5599, 6:0xDDBB55, 7:0x7733FF };
+
+// 25 POKEMON DATABASE
+const PKMN_DB = {
+    'Charizard':[1,300,['Flamethrower','Fire Blast','Dragon Claw','Air Slash','Overheat','Slash']],
+    'Blastoise':[2,310,['Hydro Pump','Surf','Ice Beam','Skull Bash','Water Pulse','Protect']],
+    'Venusaur':[3,310,['Solar Beam','Petal Dance','Poison Powder','Sludge Bomb','Synthesis','Razor Leaf']],
+    'Pikachu':[4,210,['Thunderbolt','Thunder','Volt Tackle','Iron Tail','Quick Attack','Nuzzle']],
+    'Alakazam':[5,250,['Psychic','Psybeam','Shadow Ball','Reflect','Recover','Calm Mind']],
+    'Gengar':[5,260,['Shadow Ball','Sludge Bomb','Dark Pulse','Confuse Ray','Hypnosis','Dream Eater']],
+    'Dragonite':[7,340,['Outrage','Dragon Claw','Hurricane','Extreme Speed','Thunder','Fire Punch']],
+    'Mewtwo':[5,360,['Psystrike','Psychic','Aura Sphere','Ice Beam','Thunderbolt','Flamethrower']],
+    'Garchomp':[6,350,['Earthquake','Dragon Claw','Draco Meteor','Stone Edge','Crunch','Fire Blast']],
+    'Lucario':[0,280,['Aura Sphere','Close Combat','Extreme Speed','Dragon Pulse','Flash Cannon','Bone Rush']],
+    'Greninja':[2,270,['Water Shuriken','Night Slash','Hydro Pump','Ice Beam','Aerial Ace','U-turn']],
+    'Rayquaza':[7,380,['Dragon Ascent','Outrage','Extreme Speed','Hyper Beam','V-create','Draco Meteor']],
+    'Tyranitar':[6,350,['Stone Edge','Earthquake','Crunch','Fire Blast','Ice Beam','Dark Pulse']],
+    'Snorlax':[0,450,['Body Slam','Hyper Beam','Crunch','Earthquake','Rest','Heavy Slam']],
+    'Lapras':[2,390,['Ice Beam','Surf','Hydro Pump','Thunderbolt','Psychic','Body Slam']],
+    'Arcanine':[1,330,['Flare Blitz','Flamethrower','Extreme Speed','Crunch','Wild Charge','Play Rough']],
+    'Jolteon':[4,270,['Thunderbolt','Volt Switch','Shadow Ball','Pin Missile','Quick Attack','Double Kick']],
+    'Umbreon':[0,340,['Dark Pulse','Moonlight','Toxic','Psychic','Shadow Ball','Confuse Ray']],
+    'Machamp':[0,330,['Dynamic Punch','Cross Chop','Stone Edge','Earthquake','Ice Punch','Fire Punch']],
+    'Steelix':[6,300,['Earthquake','Iron Tail','Stone Edge','Crunch','Dragon Breath','Gyro Ball']],
+    'Scizor':[3,290,['X-Scissor','Iron Head','Bullet Punch','Swords Dance','Night Slash','Aerial Ace']],
+    'Eevee':[0,230,['Swift','Quick Attack','Bite','Take Down','Last Resort','Helping Hand']],
+    'Groudon':[6,370,['Precipice Blades','Earthquake','Fire Blast','Solar Beam','Eruption','Hammer Arm']],
+    'Kyogre':[2,370,['Origin Pulse','Hydro Pump','Ice Beam','Thunder','Surf','Water Spout']],
+    'Gardevoir':[5,280,['Moonblast','Psychic','Shadow Ball','Thunderbolt','Dazzling Gleam','Calm Mind']]
+};
+
+const MOVES = {
+    'Flamethrower':[90,1,'BRN'],'Fire Blast':[120,1,'BRN'],'Hydro Pump':[110,2,null],'Solar Beam':[120,3,null],
+    'Thunderbolt':[90,4,'PAR'],'Thunder':[110,4,'PAR'],'Psychic':[90,5,null],'Shadow Ball':[80,5,null],
+    'Earthquake':[100,6,null],'Outrage':[120,7,null],'Aura Sphere':[80,5,null],'Sludge Bomb':[90,5,'PSN'],
+    'Ice Beam':[90,2,null],'Body Slam':[85,0,'PAR'],'Hyper Beam':[150,0,null],'Dark Pulse':[80,5,null]
+};
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script>
+let scene, camera, renderer, pMesh, aiMesh, parts = [], clouds = [];
+let weather = 'CLEAR';
+let pAnim = { state: 'IDLE', timer: 0 }, aiAnim = { state: 'IDLE', timer: 0 };
+
+function init3D() {
+    scene = new THREE.Scene(); scene.background = new THREE.Color(0x87CEEB);
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(5, 10, 7); scene.add(sun);
+
+    // DYNAMIC GRASS
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 32), new THREE.MeshStandardMaterial({color: 0x27ae60}));
+    ground.rotation.x = -Math.PI/2; scene.add(ground);
+
+    updateMeshes();
+    camera.position.set(0, 10, 25); camera.lookAt(0, 0, 0);
+
+    function animate() {
+        requestAnimationFrame(animate);
+        handleMeshAnimation(pMesh, pAnim);
+        handleMeshAnimation(aiMesh, aiAnim);
+        
+        parts.forEach((p, i) => {
+            p.position.add(p.userData.vel);
+            p.scale.multiplyScalar(0.92);
+            if(p.scale.x < 0.1) { scene.remove(p); parts.splice(i, 1); }
+        });
+        renderer.render(scene, camera);
+    }
+    animate();
+}
+
+function handleMeshAnimation(mesh, data) {
+    if(!mesh) return;
+    data.timer += 0.05;
+    if(data.state === 'IDLE') {
+        mesh.position.y = 1.5 + Math.sin(data.timer) * 0.2; // Gentle hover
+    } else if(data.state === 'ATTACK') {
+        mesh.position.y = 1.5 + Math.abs(Math.sin(data.timer * 4)) * 1.5; // High hopping
+    } else if(data.state === 'HIT') {
+        mesh.position.x += Math.sin(data.timer * 20) * 0.1; // Rapid shaking
+    }
+}
+
+function updateMeshes() {
+    if(pMesh) scene.remove(pMesh); if(aiMesh) scene.remove(aiMesh);
+    const pD = playerTeam[pIdx], aiD = aiTeam[aiIdx];
+    pMesh = new THREE.Mesh(new THREE.BoxGeometry(3,3,3), new THREE.MeshStandardMaterial({color: TYPE_COLORS[pD.type]}));
+    pMesh.position.set(-10, 1.5, 0); scene.add(pMesh);
+    aiMesh = new THREE.Mesh(new THREE.BoxGeometry(3.5,3.5,3.5), new THREE.MeshStandardMaterial({color: TYPE_COLORS[aiD.type]}));
+    aiMesh.position.set(10, 1.75, 0); scene.add(aiMesh);
+}
+
+function spawnMoveFX(fx, tx, color, moveName) {
+    const segments = 20;
+    for(let i=0; i<segments; i++) {
+        setTimeout(() => {
+            const size = moveName.includes('Beam') ? 1.0 : 0.6;
+            const p = new THREE.Mesh(new THREE.SphereGeometry(size), new THREE.MeshBasicMaterial({color}));
+            p.position.set(fx + (tx-fx)*(i/segments), 2, 0);
+            p.userData.vel = new THREE.Vector3(0, (Math.random()-0.5)*0.2, (Math.random()-0.5)*0.2);
+            scene.add(p); parts.push(p);
+        }, i * 20);
+    }
+}
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script>
+let matchSize = 3, selectedNames = [], playerTeam = [], aiTeam = [];
+let pIdx = 0, aiIdx = 0, isBusy = false;
+
+function initRoster() {
+    const grid = document.getElementById('roster-grid');
+    Object.keys(PKMN_DB).forEach(n => {
+        const d = document.createElement('div'); d.className='card'; d.innerText=n;
+        d.onclick=()=>{
+            if(selectedNames.includes(n)){selectedNames=selectedNames.filter(x=>x!==n); d.classList.remove('selected');}
+            else if(selectedNames.length<matchSize){selectedNames.push(n); d.classList.add('selected');}
+            document.getElementById('to-config').disabled = selectedNames.length===0;
+        };
+        grid.appendChild(d);
+    });
+}
+initRoster();
+
+function navToConfig() {
+    document.getElementById('screen-select').classList.remove('active-screen');
+    document.getElementById('screen-config').classList.add('active-screen');
+    const list = document.getElementById('config-list'); list.innerHTML = "";
+    playerTeam = selectedNames.map(n => ({ name:n, type:PKMN_DB[n][0], hp:PKMN_DB[n][1], curHp:PKMN_DB[n][1], moves:[PKMN_DB[n][2][0]], status:null }));
+    playerTeam.forEach((mon, i) => {
+        const row = document.createElement('div'); row.style.padding="10px"; row.innerHTML=`<strong>${mon.name}</strong><br>`;
+        PKMN_DB[mon.name][2].forEach(m => {
+            const b = document.createElement('button'); b.className='btn-act'; b.innerText=m; b.style.width="130px";
+            b.onclick=()=>{ 
+                if(mon.moves.includes(m)) mon.moves=mon.moves.filter(x=>x!==m);
+                else if(mon.moves.length<4) mon.moves.push(m);
+                b.style.background = mon.moves.includes(m)?'var(--neon-pink)':'#fff';
+            };
+            row.appendChild(b);
+        });
+        list.appendChild(row);
+    });
+}
+
+function beginBattle() {
+    document.getElementById('screen-config').classList.remove('active-screen');
+    document.getElementById('battle-hud').style.display='block';
+    aiTeam = [];
+    for(let i=0; i<selectedNames.length; i++) {
+        const n = Object.keys(PKMN_DB)[Math.floor(Math.random()*25)];
+        aiTeam.push({ name:n, type:PKMN_DB[n][0], hp:PKMN_DB[n][1], curHp:PKMN_DB[n][1], moves:[PKMN_DB[n][2][0]], status:null });
+    }
+    init3D(); updateHUD();
+}
+
+async function handleTurn(m) {
+    if(isBusy) return; isBusy = true; toggleMenu('none');
+    const p = playerTeam[pIdx], ai = aiTeam[aiIdx];
+
+    await executeAttack(p, ai, m, true);
+    if(ai.curHp > 0) await executeAttack(ai, p, ai.moves[0], false);
+    
+    applyStatusDamage(p); applyStatusDamage(ai);
+    checkWin(); isBusy = false;
+}
+
+async function executeAttack(atk, def, moveName, isP) {
+    if(atk.status === 'PAR' && Math.random() < 0.25) { announce(`${atk.name} is paralyzed!`); return; }
+    
+    announce(`${atk.name} used ${moveName}!`);
+    const mv = MOVES[moveName] || [60, 0, null];
+    const anim = isP ? pAnim : aiAnim; const defAnim = isP ? aiAnim : pAnim;
+    
+    anim.state = 'ATTACK';
+    spawnMoveFX(isP?-10:10, isP?10:-10, TYPE_COLORS[mv[1]], moveName);
+    await new Promise(r => setTimeout(r, 800));
+    
+    defAnim.state = 'HIT';
+    def.curHp = Math.max(0, def.curHp - Math.floor(mv[0]*0.5));
+    if(mv[2] && !def.status && Math.random() < 0.3) def.status = mv[2];
+    
+    updateHUD();
+    await new Promise(r => setTimeout(r, 600));
+    anim.state = 'IDLE'; defAnim.state = 'IDLE';
+}
+
+function applyStatusDamage(mon) {
+    if(mon.status === 'BRN' || mon.status === 'PSN') mon.curHp = Math.max(0, mon.curHp - 15);
+}
+
+function updateHUD() {
+    [playerTeam[pIdx], aiTeam[aiIdx]].forEach((mon, i) => {
+        const side = i === 0 ? 'p1' : 'p2';
+        document.getElementById(`${side}-name`).innerText = mon.name;
+        document.getElementById(`${side}-hp-fill`).style.width = (mon.curHp/mon.hp*100) + "%";
+        document.getElementById(`${side}-hp-text`).innerText = `${mon.curHp}/${mon.hp}`;
+        const tag = document.getElementById(`${side}-status`);
+        if(mon.status) { tag.innerText = mon.status; tag.style.display='inline-block'; tag.style.background = `var(--${mon.status.toLowerCase()})`; }
+        else tag.style.display='none';
+    });
+    document.getElementById('move-menu').innerHTML = playerTeam[pIdx].moves.map(m => `<button class="btn-act" onclick="handleTurn('${m}')">${m}</button>`).join('');
+}
+
+function useItem(type) {
+    if(type === 'FULL_HEAL') { playerTeam[pIdx].curHp = playerTeam[pIdx].hp; playerTeam[pIdx].status = null; announce("Fully Restored!"); }
+    updateHUD(); toggleMenu('none');
+}
+
+function checkWin() {
+    if(aiTeam[aiIdx].curHp <= 0) { aiIdx++; if(aiIdx >= playerTeam.length) { alert("VICTORY"); location.reload(); } else updateMeshes(); }
+    if(playerTeam[pIdx].curHp <= 0) { pIdx++; if(pIdx >= playerTeam.length) { alert("DEFEAT"); location.reload(); } else updateMeshes(); }
+    updateHUD();
+}
+
+function announce(t) { const e=document.getElementById('announcer'); e.innerText=t; e.style.opacity=1; setTimeout(()=>e.style.opacity=0, 1200); }
+function toggleMenu(id) { const el=document.getElementById(id); const was=el?.style.display==='grid'; document.querySelectorAll('.sub-menu').forEach(s=>s.style.display='none'); if(!was&&el) el.style.display='grid'; }
+</script>
+</body>
+</html>
+
+
+
